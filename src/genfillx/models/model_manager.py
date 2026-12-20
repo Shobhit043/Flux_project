@@ -225,13 +225,14 @@ class ModelManager:
     def _should_use_low_vram(settings: Settings, device: str) -> tuple[bool, float]:
         if device != "cuda":
             return False, 0.0
-        import torch
+        total_gb = 0.0
+        try:
+            import torch
 
-        total_gb = (
-            torch.cuda.get_device_properties(0).total_memory / (1024**3)
-            if torch.cuda.is_available()
-            else 0.0
-        )
+            if torch.cuda.is_available():
+                total_gb = torch.cuda.get_device_properties(0).total_memory / (1024**3)
+        except ImportError:
+            pass
         if settings.low_vram_mode == "true":
             return True, total_gb
         if settings.low_vram_mode == "false":
