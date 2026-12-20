@@ -1,4 +1,4 @@
-"""Image inpainting and outpainting runner for SD 1.5 Inpainting and FLUX-Fill pipelines."""
+"""Image inpainting and outpainting runner for FLUX-Fill pipelines."""
 
 from __future__ import annotations
 

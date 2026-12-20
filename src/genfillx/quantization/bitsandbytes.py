@@ -57,10 +57,7 @@ def quantize_and_push_component(
     hf_token: str | None = None,
     private: bool = False,
 ) -> str:
-    """Quantize a FLUX component and push it to Hugging Face Hub.
-
-    Preserves the workflow originally implemented in `quantization codes/*.ipynb`.
-    """
+    """Quantize a FLUX component and push it to Hugging Face Hub."""
     import torch
 
     quant_spec = spec or BnbQuantSpec()

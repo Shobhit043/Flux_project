@@ -1,5 +1,0 @@
-tier,status,reason,model_id,device_name,model_load_seconds,weight_footprint_gb,peak_vram_allocated_gb,peak_vram_reserved_gb,avg_latency_seconds,p50_latency_seconds,p95_latency_seconds,images_per_minute,cpu_ram_rss_gb,gpu_utilization_pct,num_runs
-bf16,completed,ok,Efficient-Large-Model/Sana_Sprint_0.6B_1024px_diffusers,NVIDIA GeForce RTX 3050 Laptop GPU,11.9202,6.5567,1.104,1.2461,2.6075,2.1758,4.0841,23.01,8.3198,,10
-bnb_int8,failed,cannot access local variable 'image' where it is not associated with a value,Efficient-Large-Model/Sana_Sprint_0.6B_1024px_diffusers,NVIDIA GeForce RTX 3050 Laptop GPU,,,,,,,,,,,0
-bnb_nf4,completed,ok,Efficient-Large-Model/Sana_Sprint_0.6B_1024px_diffusers,NVIDIA GeForce RTX 3050 Laptop GPU,13.8555,3.7288,2.483,2.5625,1.3444,1.337,1.3992,44.63,3.852,,10
-torchao_fp8,unsupported,torchao FP8 inference requires Ada Lovelace or Hopper (sm_89+); detected sm_86 (NVIDIA GeForce RTX 3050 Laptop GPU).,Efficient-Large-Model/Sana_Sprint_0.6B_1024px_diffusers,NVIDIA GeForce RTX 3050 Laptop GPU,,,,,,,,,,,0

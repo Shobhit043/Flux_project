@@ -84,14 +84,14 @@ def test_model_manager_handles_insufficient_vram_and_oom(monkeypatch) -> None:
 def test_run_text_to_image_respects_pipeline_signature() -> None:
     seen: list[dict] = []
 
-    class SanaLikePipe:
+    class MinimalPipe:
         def __call__(
             self,
             prompt,
-            num_inference_steps=2,
+            num_inference_steps=4,
             height=512,
             width=512,
-            guidance_scale=4.5,
+            guidance_scale=0.0,
             generator=None,
         ):
             seen.append(
@@ -104,17 +104,17 @@ def test_run_text_to_image_respects_pipeline_signature() -> None:
             return type("Out", (), {"images": [Image.new("RGB", (width, height))]})()
 
     img = run_text_to_image(
-        SanaLikePipe(),
+        MinimalPipe(),
         prompt="a fox in snow",
         negative_prompt="blurry",
-        steps=2,
+        steps=4,
         width=512,
         height=512,
-        guidance_scale=4.5,
+        guidance_scale=0.0,
     )
     assert img.size == (512, 512)
-    assert seen[0]["steps"] == 2
-    assert seen[0]["guidance_scale"] == 4.5
+    assert seen[0]["steps"] == 4
+    assert seen[0]["guidance_scale"] == 0.0
 
 
 def test_run_text_to_image_sets_true_cfg_for_flux_negative_prompt() -> None:

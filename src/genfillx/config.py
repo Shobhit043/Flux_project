@@ -25,18 +25,10 @@ class Settings(BaseSettings):
     hf_token: str | None = Field(default=None, validation_alias="HF_TOKEN")
     api_key: str | None = Field(default=None, validation_alias="GENFILLX_API_KEY")
 
-    # Model backends, IDs & quantization
-    generation_backend: Literal["flux", "sana_sprint"] = Field(
-        default="flux",
-        validation_alias="GENFILLX_GENERATION_BACKEND",
-    )
+    # Model IDs & quantization
     generation_model_id: str = Field(
         default="043dumb/flux_fp4_model",
         validation_alias="GENFILLX_GENERATION_MODEL_ID",
-    )
-    inpaint_backend: Literal["flux_fill", "sd_inpaint"] = Field(
-        default="flux_fill",
-        validation_alias="GENFILLX_INPAINT_BACKEND",
     )
     inpaint_model_id: str = Field(
         default="043dumb/flux_fill_fp4_model",

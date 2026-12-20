@@ -5,7 +5,6 @@ from __future__ import annotations
 import base64
 import binascii
 import io
-from typing import Any
 
 import numpy as np
 from PIL import Image, ImageFilter, UnidentifiedImageError
@@ -125,48 +124,6 @@ def feather_mask(mask: Image.Image, blur_radius: int = 0) -> Image.Image:
     if blur_radius <= 0:
         return mask
     return mask.convert("L").filter(ImageFilter.GaussianBlur(radius=blur_radius))
-
-
-def extract_inpaint_image_and_mask(
-    image_and_mask: dict[str, Any],
-) -> tuple[Image.Image, Image.Image, tuple[int, int]]:
-    """Extract RGB background image and binary mask from a Gradio ImageMask payload."""
-    if not isinstance(image_and_mask, dict) or "background" not in image_and_mask:
-        raise ImageValidationError("Expected Gradio ImageMask dictionary with 'background' key.")
-
-    background = image_and_mask["background"]
-    if background is None:
-        raise ImageValidationError("Please upload or provide an input image before inpainting.")
-
-    bg_img = (
-        background
-        if isinstance(background, Image.Image)
-        else Image.fromarray(np.asarray(background))
-    ).convert("RGB")
-
-    layers = image_and_mask.get("layers") or []
-    if not layers:
-        raise ImageValidationError("Please draw a mask on the image before running inpainting.")
-
-    layer = layers[0]
-    layer_arr = np.asarray(layer)
-    if layer_arr.ndim == 3 and layer_arr.shape[2] == 4:
-        alpha = layer_arr[:, :, 3]
-    elif layer_arr.ndim == 3:
-        alpha = layer_arr.max(axis=2)
-    elif layer_arr.ndim == 2:
-        alpha = layer_arr
-    else:
-        raise ImageValidationError(f"Unsupported mask layer shape: {layer_arr.shape}")
-
-    binary_mask = np.where(alpha > 0, 255, 0).astype(np.uint8)
-    if int(binary_mask.max()) == 0:
-        raise ImageValidationError("Drawn mask is empty; highlight the region to inpaint.")
-
-    mask_img = Image.fromarray(binary_mask)
-    if mask_img.size != bg_img.size:
-        mask_img = mask_img.resize(bg_img.size, Image.Resampling.NEAREST)
-    return bg_img, mask_img, bg_img.size
 
 
 def prepare_outpaint_canvas_and_mask(

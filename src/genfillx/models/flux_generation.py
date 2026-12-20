@@ -1,4 +1,4 @@
-"""Text-to-image generation runner supporting Sana-Sprint and FLUX pipelines."""
+"""Text-to-image generation runner for FLUX pipelines."""
 
 from __future__ import annotations
 
@@ -23,14 +23,14 @@ def run_text_to_image(
     *,
     prompt: str,
     negative_prompt: str | None = None,
-    steps: int = 2,
+    steps: int = 4,
     height: int = 512,
     width: int = 512,
-    guidance_scale: float = 4.5,
+    guidance_scale: float = 0.0,
     seed: int | None = None,
     device: str = "cuda",
 ) -> Image.Image:
-    """Execute text-to-image generation on an already-loaded Sana-Sprint or FLUX pipeline."""
+    """Execute text-to-image generation on an already-loaded FLUX pipeline."""
     pipe_kwargs: dict[str, Any] = {
         "prompt": prompt,
         "num_inference_steps": steps,
@@ -43,9 +43,6 @@ def run_text_to_image(
         pipe_kwargs["negative_prompt"] = negative_prompt
         if _accepts_kwarg(pipeline, "true_cfg_scale"):
             pipe_kwargs["true_cfg_scale"] = guidance_scale
-
-    if _accepts_kwarg(pipeline, "use_resolution_binning") and (width < 1024 or height < 1024):
-        pipe_kwargs["use_resolution_binning"] = False
 
     if seed is not None:
         try:

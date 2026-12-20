@@ -1,4 +1,4 @@
-"""Centralized GPU-aware model lifecycle manager supporting Sana-Sprint 0.6B, SD 1.5, and FLUX."""
+"""Centralized GPU-aware FLUX model lifecycle manager."""
 
 from __future__ import annotations
 
@@ -26,8 +26,8 @@ class InsufficientVRAMError(ModelLoadError):
 
 
 class ModelManager:
-    """Loads image pipelines on demand, enforces single-model residency on constrained GPUs,
-    applies low-VRAM offloading/tiling on <=8 GB cards, and prevents redundant reloads.
+    """Loads FLUX pipelines on demand, enforces single-model residency on ~15 GB GPUs,
+    applies low-VRAM offloading/tiling when needed, and prevents redundant reloads.
     """
 
     def __init__(
@@ -239,58 +239,8 @@ class ModelManager:
         return total_gb <= 8.5, total_gb
 
     @classmethod
-    def _apply_low_vram_optimizations(
-        cls,
-        pipe: Any,
-        settings: Settings,
-        device: str,
-        *,
-        quantized_text_encoder: bool = False,
-    ) -> Any:
-        low_vram, total_gb = cls._should_use_low_vram(settings, device)
-        if hasattr(pipe, "enable_vae_slicing"):
-            pipe.enable_vae_slicing()
-        if hasattr(pipe, "vae") and hasattr(pipe.vae, "enable_tiling"):
-            try:
-                pipe.vae.enable_tiling(tile_sample_min_width=512, tile_sample_min_height=512)
-            except TypeError:
-                pipe.vae.enable_tiling()
-        elif hasattr(pipe, "enable_vae_tiling"):
-            pipe.enable_vae_tiling()
-        if hasattr(pipe, "enable_attention_slicing"):
-            pipe.enable_attention_slicing("auto")
-
-        if low_vram:
-            if quantized_text_encoder:
-                # 4-bit/8-bit bitsandbytes text_encoder stays on CUDA (~1.5 GB);
-                # offload transformer and VAE separately to avoid meta-tensor hook errors.
-                from accelerate import cpu_offload
-
-                for component_name in ("transformer", "vae"):
-                    comp = getattr(pipe, component_name, None)
-                    if comp is not None:
-                        cpu_offload(comp, execution_device="cuda")
-                return pipe
-
-            if total_gb <= 4.5 and hasattr(pipe, "enable_sequential_cpu_offload"):
-                pipe.enable_sequential_cpu_offload()
-            elif hasattr(pipe, "enable_model_cpu_offload"):
-                pipe.enable_model_cpu_offload()
-            else:
-                pipe = pipe.to(device)
-            return pipe
-
-        if quantized_text_encoder:
-            for component_name in ("transformer", "vae"):
-                comp = getattr(pipe, component_name, None)
-                if comp is not None:
-                    comp.to(device)
-            return pipe
-        return pipe.to(device)
-
-    @classmethod
     def _default_load_pipeline(cls, model_key: ModelKey, settings: Settings) -> Any:
-        """Load Sana-Sprint 0.6B, SD 1.5 Inpainting, or FLUX pipelines."""
+        """Load quantized or baseline FLUX pipelines."""
         import torch
 
         if torch.cuda.is_available():
@@ -305,79 +255,7 @@ class ModelManager:
             else (settings.device if settings.device != "auto" else "cpu")
         )
         dtype = cls._resolve_torch_dtype(settings, device)
-
-        if model_key == "generation" and settings.generation_backend == "sana_sprint":
-            return cls._load_sana_sprint(settings, device, dtype)
-
-        if model_key == "inpainting" and settings.inpaint_backend == "sd_inpaint":
-            return cls._load_sd_inpaint(settings, device, dtype)
-
         return cls._load_flux_pipeline(model_key, settings, device, dtype)
-
-    @classmethod
-    def _load_sana_sprint(cls, settings: Settings, device: str, dtype: Any) -> Any:
-        from diffusers import SanaSprintPipeline
-
-        load_kwargs: dict[str, Any] = {
-            "torch_dtype": dtype,
-            "cache_dir": settings.cache_dir,
-        }
-        if settings.hf_token:
-            load_kwargs["token"] = settings.hf_token
-
-        quantized_te = False
-        # Quantize Gemma-2-2B-IT text_encoder when bitsandbytes is enabled on constrained GPUs/RAM.
-        if device == "cuda" and settings.quantization_mode in ("bnb_nf4", "bnb_int8"):
-            try:
-                from transformers import AutoModel, BitsAndBytesConfig
-
-                quant_cfg = (
-                    BitsAndBytesConfig(load_in_8bit=True)
-                    if settings.quantization_mode == "bnb_int8"
-                    else BitsAndBytesConfig(
-                        load_in_4bit=True,
-                        bnb_4bit_quant_type="nf4",
-                        bnb_4bit_use_double_quant=True,
-                        bnb_4bit_compute_dtype=dtype,
-                    )
-                )
-                text_encoder = AutoModel.from_pretrained(
-                    settings.generation_model_id,
-                    subfolder="text_encoder",
-                    quantization_config=quant_cfg,
-                    dtype=dtype,
-                    cache_dir=settings.cache_dir,
-                    token=settings.hf_token,
-                )
-                load_kwargs["text_encoder"] = text_encoder
-                quantized_te = True
-            except Exception as exc:
-                logger.warning("Proceeding without quantized Sana text_encoder: %s", exc)
-
-        pipe = SanaSprintPipeline.from_pretrained(settings.generation_model_id, **load_kwargs)
-        return cls._apply_low_vram_optimizations(
-            pipe,
-            settings,
-            device,
-            quantized_text_encoder=quantized_te,
-        )
-
-    @classmethod
-    def _load_sd_inpaint(cls, settings: Settings, device: str, dtype: Any) -> Any:
-        # SD 1.5 prefers float16 on CUDA for VRAM savings and compatibility.
-        import torch
-        from diffusers import AutoPipelineForInpainting
-
-        sd_dtype = torch.float16 if device == "cuda" else dtype
-        load_kwargs: dict[str, Any] = {
-            "torch_dtype": sd_dtype,
-            "cache_dir": settings.cache_dir,
-        }
-        if settings.hf_token:
-            load_kwargs["token"] = settings.hf_token
-
-        pipe = AutoPipelineForInpainting.from_pretrained(settings.inpaint_model_id, **load_kwargs)
-        return cls._apply_low_vram_optimizations(pipe, settings, device)
 
     @classmethod
     def _enable_memory_saving_hooks(cls, pipe: Any) -> None:

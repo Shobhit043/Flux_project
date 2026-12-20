@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import numpy as np
 import pytest
 from PIL import Image
 
@@ -11,7 +10,6 @@ from genfillx.utils.images import (
     align_dimension,
     decode_image_base64,
     encode_image_base64,
-    extract_inpaint_image_and_mask,
     prepare_outpaint_canvas_and_mask,
     validate_image_and_mask,
 )
@@ -60,22 +58,6 @@ def test_validate_image_and_mask_rules() -> None:
     # Empty black mask
     with pytest.raises(ImageValidationError, match="empty"):
         validate_image_and_mask(img, Image.new("L", (256, 256), color=0))
-
-
-def test_extract_inpaint_image_and_mask_rgba() -> None:
-    bg = np.zeros((256, 256, 3), dtype=np.uint8)
-    layer = np.zeros((256, 256, 4), dtype=np.uint8)
-    layer[50:100, 50:100, 3] = 255
-
-    img, mask, size = extract_inpaint_image_and_mask({"background": bg, "layers": [layer]})
-    assert size == (256, 256)
-    assert img.mode == "RGB"
-    assert mask.mode == "L"
-    assert mask.getpixel((75, 75)) == 255
-    assert mask.getpixel((10, 10)) == 0
-
-    with pytest.raises(ImageValidationError):
-        extract_inpaint_image_and_mask({"background": bg, "layers": []})
 
 
 def test_prepare_outpaint_canvas_and_mask() -> None:

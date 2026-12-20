@@ -23,7 +23,6 @@ def test_real_flux_generation_smoke() -> None:
     from genfillx.models.model_manager import ModelManager
 
     settings = Settings(
-        generation_backend="flux",
         generation_model_id="043dumb/flux_fp4_model",
         quantization_mode="prequantized",
     )

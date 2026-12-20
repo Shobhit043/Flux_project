@@ -73,70 +73,10 @@ def _load_pipeline_for_tier(
 ) -> Any:
     """Instantiate FluxPipeline for a specific quantization tier."""
     import torch
-
-    dtype = getattr(torch, tier.compute_dtype)
-    if "sana" in cfg.model_id.lower():
-        from diffusers import SanaSprintPipeline
-        from transformers import AutoModel, BitsAndBytesConfig
-
-        if tier.name in ("bnb_int8", "bnb_nf4"):
-            from accelerate import cpu_offload
-
-            qcfg = (
-                BitsAndBytesConfig(load_in_8bit=True)
-                if tier.name == "bnb_int8"
-                else BitsAndBytesConfig(
-                    load_in_4bit=True,
-                    bnb_4bit_quant_type="nf4",
-                    bnb_4bit_use_double_quant=True,
-                    bnb_4bit_compute_dtype=dtype,
-                )
-            )
-            text_encoder = AutoModel.from_pretrained(
-                cfg.model_id,
-                subfolder="text_encoder",
-                quantization_config=qcfg,
-                dtype=dtype,
-                cache_dir=cfg.cache_dir,
-                token=hf_token,
-            )
-            pipe = SanaSprintPipeline.from_pretrained(
-                cfg.model_id,
-                text_encoder=text_encoder,
-                dtype=dtype,
-                cache_dir=cfg.cache_dir,
-                token=hf_token,
-            )
-            if hasattr(pipe, "vae") and hasattr(pipe.vae, "enable_tiling"):
-                pipe.vae.enable_tiling(tile_sample_min_width=512, tile_sample_min_height=512)
-            if hasattr(pipe, "enable_vae_slicing"):
-                pipe.enable_vae_slicing()
-            for comp_name in ("transformer", "vae"):
-                comp = getattr(pipe, comp_name, None)
-                if comp is not None:
-                    if tier.use_cpu_offload:
-                        cpu_offload(comp, execution_device="cuda")
-                    else:
-                        comp.to("cuda")
-            return pipe
-        pipe = SanaSprintPipeline.from_pretrained(
-            cfg.model_id,
-            dtype=dtype,
-            cache_dir=cfg.cache_dir,
-            token=hf_token,
-        )
-        if hasattr(pipe, "vae") and hasattr(pipe.vae, "enable_tiling"):
-            pipe.vae.enable_tiling(tile_sample_min_width=512, tile_sample_min_height=512)
-        if hasattr(pipe, "enable_vae_slicing"):
-            pipe.enable_vae_slicing()
-        if tier.use_cpu_offload:
-            pipe.enable_sequential_cpu_offload()
-        else:
-            pipe = pipe.to("cuda")
-        return pipe
-
     from diffusers import FluxPipeline, FluxTransformer2DModel
     from transformers import T5EncoderModel
+
+    dtype = getattr(torch, tier.compute_dtype)
 
     if tier.name in ("fp16", "bf16"):
         pipe = FluxPipeline.from_pretrained(
@@ -261,10 +201,6 @@ def run_tier_benchmark(
 
         footprint_gb = _estimate_pipeline_weight_footprint_gb(pipe)
 
-        call_extra: dict[str, Any] = {}
-        if "sana" in cfg.model_id.lower() and (cfg.width < 1024 or cfg.height < 1024):
-            call_extra["use_resolution_binning"] = False
-
         # Warmup iterations (excluded from latency summary)
         for w_idx in range(cfg.warmup_runs):
             generator = torch.Generator(device="cuda").manual_seed(cfg.seed + w_idx)
@@ -275,7 +211,6 @@ def run_tier_benchmark(
                 num_inference_steps=cfg.num_inference_steps,
                 guidance_scale=cfg.guidance_scale,
                 generator=generator,
-                **call_extra,
             ).images[0]
             torch.cuda.synchronize()
 
@@ -299,7 +234,6 @@ def run_tier_benchmark(
                 num_inference_steps=cfg.num_inference_steps,
                 guidance_scale=cfg.guidance_scale,
                 generator=generator,
-                **call_extra,
             ).images[0]
             torch.cuda.synchronize()
             latencies.append(time.perf_counter() - t0)
