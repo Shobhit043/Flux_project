@@ -1,0 +1,50 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        EXTRAS: ${GENFILLX_DOCKER_EXTRAS:-}
+    container_name: genfillx-ml-api
+    env_file:
+      - .env
+    environment:
+      GENFILLX_HOST: 0.0.0.0
+      GENFILLX_PORT: 8000
+      GENFILLX_CACHE_DIR: /app/hf_cache
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./hf_cache:/app/hf_cache
+    healthcheck:
+      test: ["CMD", "python", "-c", "import httpx; r = httpx.get('http://localhost:8000/health', timeout=3.0); raise SystemExit(0 if r.status_code == 200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  web-backend:
+    build:
+      context: ./web/backend
+      dockerfile: Dockerfile
+    container_name: genfillx-web-backend
+    env_file:
+      - .env
+    environment:
+      PORT: 3001
+      GENFILLX_ML_API_URL: http://api:8000
+    ports:
+      - "3001:3001"
+    depends_on:
+      api:
+        condition: service_healthy
+
+  web-frontend:
+    build:
+      context: ./web/frontend
+      dockerfile: Dockerfile
+    container_name: genfillx-web-frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      - web-backend

@@ -1,0 +1,15 @@
+services:
+  api:
+    build:
+      args:
+        EXTRAS: ml,eval
+    environment:
+      GENFILLX_DEVICE: cuda
+      GENFILLX_ALLOW_CPU_FALLBACK: "false"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
