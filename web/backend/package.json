@@ -1,0 +1,20 @@
+{
+  "name": "genfillx-web-backend",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Node.js + Express.js BFF gateway for the GenFillX React frontend",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "helmet": "^8.0.0"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
