@@ -41,6 +41,8 @@ def run_text_to_image(
 
     if negative_prompt and guidance_scale > 1.0 and _accepts_kwarg(pipeline, "negative_prompt"):
         pipe_kwargs["negative_prompt"] = negative_prompt
+        if _accepts_kwarg(pipeline, "true_cfg_scale"):
+            pipe_kwargs["true_cfg_scale"] = guidance_scale
 
     if _accepts_kwarg(pipeline, "use_resolution_binning") and (width < 1024 or height < 1024):
         pipe_kwargs["use_resolution_binning"] = False

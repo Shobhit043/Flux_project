@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import gc
 import threading
 import time
@@ -105,6 +106,12 @@ class ModelManager:
                 pipe = self._loaded_models.pop(key, None)
                 if pipe is not None:
                     removed = True
+                    if hasattr(pipe, "maybe_free_model_hooks"):
+                        with contextlib.suppress(Exception):
+                            pipe.maybe_free_model_hooks()
+                    if hasattr(pipe, "remove_all_hooks"):
+                        with contextlib.suppress(Exception):
+                            pipe.remove_all_hooks()
                     del pipe
                 if self._active_model == key:
                     self._active_model = None
@@ -373,6 +380,49 @@ class ModelManager:
         return cls._apply_low_vram_optimizations(pipe, settings, device)
 
     @classmethod
+    def _enable_memory_saving_hooks(cls, pipe: Any) -> None:
+        if hasattr(pipe, "enable_vae_slicing"):
+            pipe.enable_vae_slicing()
+        if hasattr(pipe, "vae") and hasattr(pipe.vae, "enable_tiling"):
+            try:
+                pipe.vae.enable_tiling(tile_sample_min_width=512, tile_sample_min_height=512)
+            except TypeError:
+                pipe.vae.enable_tiling()
+        elif hasattr(pipe, "enable_vae_tiling"):
+            pipe.enable_vae_tiling()
+        if hasattr(pipe, "enable_attention_slicing"):
+            pipe.enable_attention_slicing("auto")
+
+    @classmethod
+    def _finalize_flux_pipeline(
+        cls,
+        pipe: Any,
+        settings: Settings,
+        device: str,
+        dtype: Any,
+    ) -> Any:
+        cls._enable_memory_saving_hooks(pipe)
+        low_vram, _ = cls._should_use_low_vram(settings, device)
+        if low_vram and hasattr(pipe, "enable_model_cpu_offload"):
+            try:
+                pipe.enable_model_cpu_offload()
+                return pipe
+            except Exception as exc:
+                logger.warning("Model CPU offload unavailable, falling back to %s: %s", device, exc)
+
+        try:
+            return pipe.to(device)
+        except Exception as exc:
+            # Older bitsandbytes builds reject pipeline-level .to() when 4/8-bit modules exist;
+            # move remaining non-quantized components (text_encoder, vae) explicitly.
+            logger.warning("Pipeline .to(%s) fallback for non-quantized modules: %s", device, exc)
+            for comp_name in ("text_encoder", "vae"):
+                comp = getattr(pipe, comp_name, None)
+                if comp is not None:
+                    comp.to(device=device, dtype=dtype)
+            return pipe
+
+    @classmethod
     def _load_flux_pipeline(
         cls,
         model_key: ModelKey,
@@ -400,7 +450,7 @@ class ModelManager:
             or "4bit" in model_id.lower()
         ):
             pipe = pipeline_cls.from_pretrained(model_id, **load_kwargs)
-            return pipe.to(device)
+            return cls._finalize_flux_pipeline(pipe, settings, device, dtype)
 
         if settings.quantization_mode in ("bnb_nf4", "bnb_int8"):
             from diffusers import FluxTransformer2DModel
@@ -430,12 +480,13 @@ class ModelManager:
                 quantization_config=build_transformers_bnb_config(spec),
                 **load_kwargs,
             )
-            return pipeline_cls.from_pretrained(
+            pipe = pipeline_cls.from_pretrained(
                 model_id,
                 transformer=transformer,
                 text_encoder_2=text_encoder_2,
                 **load_kwargs,
             )
+            return cls._finalize_flux_pipeline(pipe, settings, device, dtype)
 
         if settings.quantization_mode in ("torchao_int4", "torchao_fp8"):
             from diffusers import TorchAoConfig as DiffusersTorchAoConfig
@@ -454,7 +505,7 @@ class ModelManager:
                 }
             )
             pipe = pipeline_cls.from_pretrained(model_id, **load_kwargs)
-            return pipe.to(device)
+            return cls._finalize_flux_pipeline(pipe, settings, device, dtype)
 
         pipe = pipeline_cls.from_pretrained(model_id, **load_kwargs)
-        return pipe.to(device)
+        return cls._finalize_flux_pipeline(pipe, settings, device, dtype)

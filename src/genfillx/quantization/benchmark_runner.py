@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import csv
 import gc
 import json
@@ -193,10 +194,23 @@ def _load_pipeline_for_tier(
     else:
         raise ValueError(f"Unsupported tier: {tier.name}")
 
+    if hasattr(pipe, "enable_vae_slicing"):
+        pipe.enable_vae_slicing()
+    if hasattr(pipe, "vae") and hasattr(pipe.vae, "enable_tiling"):
+        with contextlib.suppress(TypeError):
+            pipe.vae.enable_tiling()
+
     if tier.use_cpu_offload:
         pipe.enable_model_cpu_offload()
-    elif tier.name in ("fp16", "bf16", "torchao_int4", "torchao_fp8"):
-        pipe = pipe.to("cuda")
+    else:
+        try:
+            pipe = pipe.to("cuda")
+        except Exception as exc:
+            logger.warning("Pipeline .to('cuda') fallback for non-quantized modules: %s", exc)
+            for comp_name in ("text_encoder", "vae"):
+                comp = getattr(pipe, comp_name, None)
+                if comp is not None:
+                    comp.to(device="cuda", dtype=dtype)
 
     return pipe
 

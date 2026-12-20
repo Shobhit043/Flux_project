@@ -62,7 +62,7 @@ export function fetchJobResult(jobId) {
 
 export async function pollJobUntilComplete(
   jobId,
-  { onStatus, intervalMs = 600, timeoutMs = 240000, signal } = {}
+  { onStatus, intervalMs = 600, timeoutMs = 360000, signal } = {}
 ) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {

@@ -65,7 +65,7 @@ class Settings(BaseSettings):
     device: str = Field(default="auto", validation_alias="GENFILLX_DEVICE")
     max_queue_size: int = Field(default=8, ge=1, le=256, validation_alias="GENFILLX_MAX_QUEUE_SIZE")
     job_timeout_seconds: float = Field(
-        default=180.0,
+        default=300.0,
         ge=0.05,
         le=3600.0,
         validation_alias="GENFILLX_JOB_TIMEOUT_SECONDS",

@@ -30,4 +30,4 @@ limits:
   max_steps: 50
   max_image_bytes: 10485760
   max_queue_size: 8
-  job_timeout_seconds: 180
+  job_timeout_seconds: 300
