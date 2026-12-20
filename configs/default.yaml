@@ -1,0 +1,33 @@
+models:
+  generation:
+    backend: "flux"
+    model_id: "043dumb/flux_fp4_model"
+    base_model_id: "black-forest-labs/FLUX.1-schnell"
+    default_steps: 4
+    default_guidance_scale: 0.0
+    default_width: 512
+    default_height: 512
+  inpainting:
+    backend: "flux_fill"
+    model_id: "043dumb/flux_fill_fp4_model"
+    base_model_id: "black-forest-labs/FLUX.1-Fill-dev"
+    default_steps: 20
+    default_guidance_scale: 30.0
+    default_width: 512
+    default_height: 512
+
+quantization:
+  default_mode: "bnb_nf4"
+  bnb_4bit_quant_type: "nf4"
+  bnb_4bit_use_double_quant: true
+  low_vram_mode: "auto"
+
+limits:
+  min_dimension: 256
+  max_width: 1024
+  max_height: 1024
+  dimension_multiple: 16
+  max_steps: 50
+  max_image_bytes: 10485760
+  max_queue_size: 8
+  job_timeout_seconds: 180

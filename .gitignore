@@ -1,0 +1,45 @@
+# Node.js / React Web Stack
+node_modules/
+web/frontend/dist/
+npm-debug.log*
+
+# Python / Packaging
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Environments & Secrets
+.env
+.env.local
+.venv/
+venv/
+env/
+
+# Model weights, caches & generated artifacts
+flux_model/
+hf_cache/
+outputs/
+benchmarks/results/images/
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.ckpt
+
+# Notebooks checkpoints
+.ipynb_checkpoints/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

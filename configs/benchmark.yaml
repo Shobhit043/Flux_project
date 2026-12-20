@@ -1,0 +1,26 @@
+model_id: "black-forest-labs/FLUX.1-schnell"
+seed: 42
+width: 512
+height: 512
+num_inference_steps: 4
+guidance_scale: 0.0
+warmup_runs: 1
+allow_cpu_offload: false
+tiers:
+  - fp16
+  - bf16
+  - bnb_int8
+  - bnb_nf4
+  - torchao_int4
+  - torchao_fp8
+prompts:
+  - "A close-up portrait of an elderly fisherman in a yellow raincoat under soft coastal fog, 85mm lens"
+  - "A golden retriever sitting in a sunlit alpine meadow filled with wildflowers, shallow depth of field"
+  - "Freshly brewed espresso pouring into a clear glass cup on a dark walnut counter, dramatic lighting"
+  - "A winding dirt trail through a dense misty redwood forest at sunrise, volumetric light beams"
+  - "An architectural photograph of a minimalist concrete house beside a calm reflective lake"
+  - "A street market stall in Kyoto at dusk with glowing paper lanterns and wet cobblestone pavement"
+  - "A macro photograph of morning dew drops resting on a vibrant green fern leaf"
+  - "A vintage red convertible parked along a scenic Pacific cliffside highway at sunset"
+  - "A snowy mountain peak glowing pink during alpine alpenglow under a clear twilight sky"
+  - "A ceramic artisan shaping wet clay on a pottery wheel inside a sunlit brick studio"
